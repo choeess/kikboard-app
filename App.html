@@ -3,369 +3,553 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>킥보드 불법주차 단속</title>
+    <title>KICK-WATCHER</title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
-        select { appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'></polyline></svg>"); background-repeat: no-repeat; background-position: right 14px center; background-size: 16px; }
+        select { appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%234b5563' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'></polyline></svg>"); background-repeat: no-repeat; background-position: right 14px center; background-size: 14px; }
         ::-webkit-scrollbar { width: 0px; }
-        .map-bg { background-color: #0a0a0a; background-image: url('https://images.unsplash.com/photo-1524661135-423995f22d0b?q=80&w=600'); background-size: cover; background-position: center; background-blend-mode: overlay; opacity: 0.8; }
+        /* 🗺️ 실제 지도 배경 (안성캠퍼스 무드 연출용) */
+        .map-bg {
+            background-color: #14171c;
+            background-image: url('https://images.unsplash.com/photo-1524661135-423995f22d0b?q=80&w=600'); 
+            background-size: cover;
+            background-position: center;
+            background-blend-mode: overlay;
+        }
         @keyframes pulse-ring { 0% { transform: scale(0.6); opacity: 1; } 100% { transform: scale(1.8); opacity: 0; } }
         .pulse-marker { position: relative; }
         .pulse-marker::before { content: ''; position: absolute; box-sizing: border-box; width: 32px; height: 32px; left: -10px; top: -10px; border-radius: 50%; background-color: inherit; animation: pulse-ring 1.5s infinite; }
-        /* iOS 스타일 세그먼트 컨트롤 디자인 */
-        .segment-active { background-color: #374151; color: #f9fafb; font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
-        .segment-inactive { color: #9ca3af; font-weight: 500; }
     </style>
 </head>
-<body class="bg-[#0a0a0a] min-h-screen text-gray-100 flex flex-col justify-between overflow-x-hidden select-none">
+<body class="bg-[#0f1115] min-h-screen text-[#f3f4f6] flex flex-col justify-between overflow-x-hidden select-none">
 
-    <!-- ─── 🎬 SCREEN 1: 역할 선택 ─── -->
+    <!-- ─── 🎬 SCREEN 1: 사용자 역할 선택 화면 ─── -->
     <div id="screenRole" class="w-full max-w-sm mx-auto flex-1 flex flex-col justify-between p-6 pt-16 pb-8">
-        <div class="space-y-1 text-left">
-            <h1 class="text-xl font-black tracking-tight text-white">킥보드 불법주차 단속</h1>
-            <p class="text-sm text-gray-500 font-medium">통합 모빌리티 관제 플랫폼</p>
+        <div class="space-y-2 text-left">
+            <h1 class="text-2xl font-semibold tracking-tight text-white">KICK-WATCHER</h1>
+            <p class="text-sm text-[#9ca3af] font-normal leading-relaxed">시민과 수거 기사를 위한<br>개방형 킥보드 관제 플랫폼</p>
         </div>
-        <div class="space-y-4 my-auto">
-            <button onclick="selectRole('citizen')" class="w-full bg-[#171717] rounded-2xl p-6 text-left active:scale-[0.98] transition-all cursor-pointer block border border-white/5 hover:border-indigo-500/30">
-                <div class="flex items-center gap-4">
-                    <div class="w-10 h-10 rounded-full bg-gray-800 flex items-center justify-center text-lg">🚦</div>
-                    <div>
-                        <h3 class="text-base font-bold text-gray-100">일반 시민용</h3>
-                        <p class="text-[11px] text-gray-500 mt-0.5">방치 킥보드 간편 스캔 및 민원 접수</p>
-                    </div>
-                </div>
-            </button>
-            <button onclick="selectRole('driver')" class="w-full bg-[#171717] rounded-2xl p-6 text-left active:scale-[0.98] transition-all cursor-pointer block border border-white/5 hover:border-indigo-500/30">
-                <div class="flex items-center gap-4">
-                    <div class="w-10 h-10 rounded-full bg-gray-800 flex items-center justify-center text-lg">🚚</div>
-                    <div>
-                        <h3 class="text-base font-bold text-gray-100">수거 기사용</h3>
-                        <p class="text-[11px] text-gray-500 mt-0.5">실시간 관제 지도 및 임무 정산</p>
-                    </div>
-                </div>
-            </button>
-        </div>
-        <div class="text-center pt-4"><p class="text-[10px] text-gray-600 font-medium">© 2026 킥보드 불법주차 단속</p></div>
-    </div>
 
-    <!-- ─── 🎬 SCREEN 2: 지역/GPS 설정 ─── -->
-    <div id="screenRegion" class="w-full max-w-sm mx-auto flex-1 flex flex-col justify-between p-6 pt-16 pb-8 hidden">
-        <div class="space-y-1 text-left">
-            <h2 id="regionTitle" class="text-2xl font-black tracking-tight text-white">위치 설정</h2>
-            <p class="text-sm text-gray-500 font-medium">서비스를 이용할 구역을 확인합니다.</p>
-        </div>
-        <div class="space-y-6 my-auto w-full">
-            <button onclick="requestGPSLocation()" class="w-full bg-[#171717] border border-indigo-500/20 rounded-2xl p-6 text-left active:scale-[0.98] transition-all cursor-pointer block">
+        <div class="space-y-3 my-auto">
+            <button onclick="selectRole('citizen')" class="w-full bg-[#1b1e25] border border-[#282d37] rounded-xl p-5 text-left active:bg-[#232832] transition-all cursor-pointer block group">
                 <div class="flex justify-between items-center mb-1">
-                    <span class="text-sm font-bold text-indigo-400">📍 현재 위치 자동 탐색</span>
+                    <span class="text-base font-medium text-white group-hover:text-indigo-400 transition-colors">일반 시민용</span>
+                    <span class="text-xs text-[#6b7280]">민원 신고</span>
                 </div>
-                <p class="text-[11px] text-gray-500 mt-1">단말기의 GPS를 사용해 1초 만에 구역을 설정합니다.</p>
+                <p class="text-xs text-[#9ca3af] leading-normal font-light">방치된 킥보드를 카메라로 스캔하여 과태료 부과 및 민원을 접수합니다.</p>
             </button>
-            <div class="relative flex py-2 items-center">
-                <div class="flex-grow border-t border-gray-800"></div><span class="flex-shrink mx-4 text-[10px] text-gray-600 font-bold">OR</span><div class="flex-grow border-t border-gray-800"></div>
-            </div>
-            <div class="relative">
-                <input type="text" id="addressSearchInput" oninput="onSearchInput()" placeholder="동네 이름 검색 (예: 대덕면)" class="w-full bg-[#171717] border border-white/5 rounded-xl pl-4 pr-16 py-4 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-indigo-500 transition-all">
-                <button onclick="searchAddressManual()" class="absolute right-2 top-2 bottom-2 bg-gray-800 text-xs text-gray-300 px-3 rounded-lg font-bold hover:bg-gray-700 cursor-pointer">검색</button>
-            </div>
-            <div id="geoFeedbackPanel" class="p-4 bg-[#171717] rounded-xl text-center text-xs text-gray-500 hidden border border-white/5"></div>
+
+            <button onclick="selectRole('driver')" class="w-full bg-[#1b1e25] border border-[#282d37] rounded-xl p-5 text-left active:bg-[#232832] transition-all cursor-pointer block group">
+                <div class="flex justify-between items-center mb-1">
+                    <span class="text-base font-medium text-white group-hover:text-indigo-400 transition-colors">수거 기사용</span>
+                    <span class="text-xs text-[#6b7280]">관제 시스템</span>
+                </div>
+                <p class="text-xs text-[#9ca3af] leading-normal font-light">위험도 순으로 정렬된 목록을 배정받고 실시간 수거를 진행합니다.</p>
+            </button>
         </div>
-        <div class="space-y-4">
-            <button id="btnRegionNext" onclick="submitRegion()" class="w-full bg-gray-800 text-gray-500 py-4 rounded-xl text-sm font-bold transition-all pointer-events-none text-center block">확인 및 진입</button>
-            <div class="text-center"><button onclick="showScreen('role')" class="text-[11px] text-gray-500 hover:text-white cursor-pointer font-medium">➔ 처음으로 돌아가기</button></div>
+
+        <div class="text-left border-t border-[#1b1e25] pt-4">
+            <p class="text-[10px] text-[#4b5563] tracking-tight font-light">© 2026 KICK-WATCHER. All rights reserved.</p>
         </div>
     </div>
 
-    <!-- ─── 🎬 SCREEN 3: 일반 시민 신고 (다크테마 통합/정돈) ─── -->
-    <div id="screenCitizen" class="w-full max-w-sm mx-auto h-screen flex flex-col hidden overflow-hidden bg-[#0a0a0a]">
-        <!-- 헤더 -->
-        <div class="bg-[#0a0a0a]/90 p-5 flex justify-between items-center flex-shrink-0 sticky top-0 z-50 backdrop-blur-md">
-            <div>
-                <h2 class="text-lg font-black text-white">불법주차 신고</h2>
-                <p id="citizenDisplayArea" class="text-[10px] text-gray-400 mt-0.5">위치 정보 수집 완료</p>
+    <!-- ─── 🎬 SCREEN 2: 스마트 인프라 주소/GPS 화면 ─── -->
+    <div id="screenRegion" class="w-full max-w-sm mx-auto flex-1 flex flex-col justify-between p-6 pt-16 pb-8 hidden">
+        <div class="space-y-2 text-left">
+            <h2 id="regionTitle" class="text-2xl font-semibold tracking-tight text-white">활동 권역 설정</h2>
+            <p class="text-sm text-[#9ca3af] font-normal">단말기 GPS 위성 신호를 탐색하거나<br>행정구역 검색을 진행합니다.</p>
+        </div>
+
+        <div class="space-y-6 my-auto w-full">
+            <button onclick="requestGPSLocation()" class="w-full bg-indigo-600/5 border border-indigo-500/20 active:bg-indigo-600/10 rounded-xl p-5 text-left transition-all cursor-pointer block group">
+                <div class="flex justify-between items-center mb-1">
+                    <span class="text-sm font-semibold text-indigo-400">📍 현재 위치 GPS 원터치 매칭</span>
+                    <span class="text-[9px] bg-indigo-500 text-white px-1.5 py-0.5 rounded font-black font-mono">RECOMMENDED</span>
+                </div>
+                <p class="text-xs text-[#9ca3af] font-light mt-0.5">스마트폰에 내장된 GPS 센서를 이용해 현재 내가 있는 행정구역(읍/면/동)을 1초 만에 스캔합니다.</p>
+            </button>
+
+            <div class="relative flex py-1 items-center">
+                <div class="flex-grow border-t border-[#1b1e25]"></div>
+                <span class="flex-shrink mx-4 text-[10px] font-bold text-[#4b5563] uppercase font-mono">OR</span>
+                <div class="flex-grow border-t border-[#1b1e25]"></div>
             </div>
-            <div class="flex gap-2">
-                <button onclick="toggleMyReports()" class="text-[11px] bg-gray-800 px-3 py-2 rounded-lg text-gray-300 font-bold cursor-pointer hover:bg-gray-700">내역함</button>
-                <button onclick="showScreen('role')" class="text-[11px] bg-gray-800 px-3 py-2 rounded-lg text-gray-300 font-bold cursor-pointer hover:bg-gray-700">종료</button>
+
+            <div class="space-y-1.5">
+                <label class="text-[10px] font-medium text-[#6b7280] uppercase tracking-wider block">행정구역 통합 검색창</label>
+                <div class="relative">
+                    <input type="text" id="addressSearchInput" oninput="onSearchInput()" placeholder="예: 대덕면, 서교동, 역삼동 등 입력" class="w-full bg-[#1b1e25] border border-[#282d37] rounded-xl pl-4 pr-12 py-3.5 text-sm text-white placeholder-[#4b5563] focus:outline-none focus:border-indigo-500 font-medium transition-all">
+                    <button onclick="searchAddressManual()" class="absolute right-3 top-3.5 text-xs text-indigo-400 font-bold hover:text-white cursor-pointer">검색</button>
+                </div>
+            </div>
+
+            <div id="geoFeedbackPanel" class="p-4 bg-[#1b1e25] border border-[#282d37] rounded-xl text-center text-xs text-[#6b7280] font-light hidden"></div>
+        </div>
+
+        <div class="space-y-4">
+            <button id="btnRegionNext" onclick="submitRegion()" class="w-full bg-indigo-600 text-white py-3.5 rounded-xl text-xs font-bold shadow-lg shadow-indigo-600/10 transition-all pointer-events-none text-center block">
+                위치 설정 완료 및 진입
+            </button>
+            <div class="flex justify-between items-center border-t border-[#1b1e25] pt-4">
+                <button onclick="showScreen('role')" class="text-xs text-[#6b7280] hover:text-white transition-colors cursor-pointer">➔ 처음으로 돌아가기</button>
+                <p class="text-[10px] text-[#4b5563] font-light">STEP 02</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ─── 🎬 SCREEN 3: 일반 시민용 민원 신고 화면 ─── -->
+    <div id="screenCitizen" class="w-full max-w-sm mx-auto min-h-screen flex flex-col hidden bg-white text-[#334155] relative overflow-hidden">
+        
+        <!-- 상단 헤더 -->
+        <div class="bg-white border-b border-slate-100 p-4 flex justify-between items-center flex-shrink-0 sticky top-0 z-40 shadow-sm">
+            <div class="text-left">
+                <h2 class="text-base font-black text-indigo-900">🚦 불법주차 신고</h2>
+                <p id="subTitleText" class="text-[10px] font-semibold text-indigo-600 mt-0.5 bg-indigo-50 py-1 px-2 rounded-md">📷 기기의 QR코드를 비춰주세요.</p>
+            </div>
+            <div class="flex gap-1.5">
+                <!-- 💡 [필수 기능 추가 1]: 시민용 내 신고 내역함 확인 버튼 -->
+                <button onclick="toggleCitizenHistory()" class="text-[10px] bg-indigo-100 text-indigo-700 px-2.5 py-1.5 rounded-lg font-bold cursor-pointer transition-colors active:scale-95">📂 내역함</button>
+                <button onclick="showScreen('role')" class="text-[10px] bg-slate-100 text-slate-600 px-2.5 py-1.5 rounded-lg font-bold cursor-pointer transition-colors active:scale-95">종료</button>
             </div>
         </div>
 
-        <!-- 📂 내역함 모달 -->
-        <div id="myReportsModal" class="hidden absolute inset-x-0 top-20 bottom-0 bg-[#0a0a0a] z-40 p-5 overflow-y-auto">
-            <h3 class="text-sm font-bold text-white mb-4">📂 내 신고 내역</h3>
-            <div id="myReportsList" class="space-y-3"><p class="text-xs text-gray-500 text-center py-10">접수된 신고 내역이 없습니다.</p></div>
-        </div>
-
-        <div class="flex-1 overflow-y-auto p-5 space-y-6">
-            <!-- 깔끔한 iOS 스타일 스위치 -->
-            <div class="flex bg-gray-900 p-1 rounded-xl">
-                <button type="button" onclick="switchAppMode('qr')" id="btnAppQr" class="flex-1 py-2 text-xs rounded-lg segment-active transition-all cursor-pointer">QR 스캔</button>
-                <button type="button" onclick="switchAppMode('manual')" id="btnAppManual" class="flex-1 py-2 text-xs rounded-lg segment-inactive transition-all cursor-pointer">ID 입력</button>
+        <div class="flex-1 overflow-y-auto p-5 space-y-4 relative">
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="switchAppMode('qr')" id="btnAppQr" class="p-2.5 rounded-xl font-bold border-2 border-indigo-600 bg-indigo-50 text-indigo-600 text-xs cursor-pointer">📷 QR코드 스캔</button>
+                <button type="button" onclick="switchAppMode('manual')" id="btnAppManual" class="p-2.5 rounded-xl font-bold border-2 border-slate-200 text-slate-600 text-xs cursor-pointer">⌨️ ID 직접 입력</button>
             </div>
 
-            <form class="space-y-5" onsubmit="event.preventDefault();">
-                <!-- QR 프레임 -->
+            <form class="space-y-4" onsubmit="event.preventDefault();">
                 <div id="appQrContainer" class="block space-y-2">
-                    <div class="w-full aspect-video rounded-2xl bg-[#171717] border border-white/5 flex flex-col items-center justify-center text-center p-4 relative overflow-hidden">
-                        <div class="absolute inset-5 border-2 border-dashed border-gray-600 rounded-xl pointer-events-none"></div>
-                        <button type="button" onclick="toggleFlash(this)" class="absolute top-3 right-3 bg-gray-800 text-yellow-400 px-2.5 py-1.5 rounded-lg text-[10px] font-bold z-10 cursor-pointer">⚡ 플래시</button>
-                        <span class="text-2xl mb-2">📱</span>
-                        <p class="text-xs font-bold text-gray-300">카메라 프레임 대기중</p>
+                    <div id="appReaderMock" class="w-full aspect-video rounded-xl border border-slate-300 bg-slate-50 flex flex-col items-center justify-center text-center p-4 text-xs text-slate-500 shadow-inner relative overflow-hidden">
+                        <div class="absolute inset-4 border-2 border-dashed border-indigo-400/40 rounded-lg pointer-events-none"></div>
+                        <p class="font-bold text-indigo-600 mb-1">📷 카메라 대기중</p>
+                        <p class="text-[10px] text-slate-400">QR코드가 사각형 프레임 안에 들어오게 맞춰주세요</p>
                     </div>
                 </div>
 
-                <!-- ID 입력 -->
                 <div id="appManualContainer" class="hidden">
-                    <label class="block text-[11px] font-bold text-gray-500 mb-1.5 ml-1">킥보드 고유 ID</label>
-                    <input type="text" id="appScooterId" placeholder="예: GCOO-101" class="w-full p-4 bg-[#171717] border border-white/5 rounded-xl font-mono uppercase text-sm text-white focus:outline-none focus:border-indigo-500 transition-all">
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">킥보드 고유 ID</label>
+                    <input type="text" id="appScooterId" placeholder="예: GCOO-101, XING-201, SWING-505" class="w-full p-3 border border-slate-300 rounded-xl font-mono uppercase text-sm bg-slate-50 focus:outline-indigo-500">
                 </div>
                 
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-[11px] font-bold text-gray-500 mb-1.5 ml-1">방치 구역</label>
-                        <select id="appLocationType" class="w-full p-4 bg-[#171717] border border-white/5 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500">
-                            <option value="일반 보행로(인도)">일반 보행로</option>
-                            <option value="점자블록 위">점자블록 위</option>
-                            <option value="횡단보도">횡단보도</option>
-                            <option value="버스정류장 앞">버스정류장 앞</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-bold text-gray-500 mb-1.5 ml-1">방해 형태</label>
-                        <select id="appObstructionType" class="w-full p-4 bg-[#171717] border border-white/5 rounded-xl text-xs text-white focus:outline-none focus:border-indigo-500">
-                            <option value="해당 없음 (단순 주차)">해당 없음</option>
-                            <option value="통행을 완전히 막음 (길막)">길막 (완전 차단)</option>
-                            <option value="상가/건물 출입구를 막음">출입구 봉쇄</option>
-                            <option value="차도나 자전거도로 침범">차도 침범</option>
-                        </select>
-                    </div>
-                </div>
-
-                <!-- 사진 첨부 및 변경 버튼 정돈 영역 -->
                 <div>
-                    <label class="block text-[11px] font-bold text-gray-500 mb-1.5 ml-1">현장 사진 첨부</label>
-                    <div class="relative rounded-2xl p-6 bg-[#171717] border border-dashed border-gray-700 text-center transition-all min-h-[120px] flex flex-col justify-center">
-                        <!-- 투명 업로드 버튼 -->
-                        <input type="file" id="appImageInput" accept="image/*" onchange="onAppImageUpload(event)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20">
-                        
-                        <!-- 업로드 전 플레이스홀더 -->
-                        <div id="appUploadPlaceholder">
-                            <span class="text-2xl block mb-2 opacity-40">📸</span>
-                            <p class="text-xs font-bold text-gray-400">터치하여 사진첩에서 선택</p>
-                        </div>
-                        
-                        <!-- 업로드 후 프리뷰 및 다시찍기 버튼 -->
-                        <div id="appImagePreviewContainer" class="hidden relative z-30 w-full flex flex-col items-center">
-                            <img id="appImagePreview" class="max-h-28 mx-auto rounded-xl border border-white/10 shadow-lg mb-3">
-                            <button type="button" onclick="resetImage()" class="bg-gray-800 border border-gray-600 text-gray-200 hover:text-white hover:bg-gray-700 text-[10px] px-4 py-2 rounded-lg cursor-pointer font-bold transition-all active:scale-95">
-                                ↻ 다른 사진으로 변경
-                            </button>
-                        </div>
-                    </div>
-                    <div id="aiAnalysisPanel" class="p-3 bg-[#171717] rounded-xl font-mono text-[10px] text-emerald-400 mt-2 hidden"></div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">방치 지역 위치</label>
+                    <select id="appLocationType" class="w-full p-3 border border-slate-300 rounded-xl bg-white text-xs focus:outline-indigo-500">
+                        <option value="일반 보행로(인도)">일반 보행로(인도)</option>
+                        <option value="점자블록 위">점자블록 위</option>
+                        <option value="횡단보도">횡단보도</option>
+                        <option value="버스정류장 앞">버스정류장 앞</option>
+                        <option value="소화전 앞">소화전 앞</option>
+                    </select>
                 </div>
 
-                <button type="button" onclick="submitCitizenReport()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white p-4 rounded-xl font-bold text-sm cursor-pointer transition-all mt-4">
-                    신고 접수 완료
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">⚠️ 구체적인 방해 형태</label>
+                    <select id="appObstructionType" class="w-full p-3 border border-slate-300 rounded-xl bg-white text-xs text-amber-600 font-bold focus:outline-indigo-500">
+                        <option value="해당 없음 (단순 주차)">해당 없음 (단순 주차)</option>
+                        <option value="통행을 완전히 막음 (길막)">통행을 완전히 막음 (길막)</option>
+                        <option value="상가/건물 출입구를 막음">상가/건물 출입구를 막음</option>
+                        <option value="차도나 자전거도로 침범">차도나 자전거도로 침범</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">📸 현장 사진 첨부 (AI 검증용)</label>
+                    <div class="relative border-2 border-dashed border-slate-300 rounded-xl p-4 bg-slate-50 text-center hover:bg-slate-100/50 transition-all cursor-pointer">
+                        <input type="file" id="appImageInput" accept="image/*" onchange="onAppImageUpload(event)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                        <div id="appUploadPlaceholder"><p class="text-xs font-semibold text-slate-700">스마트폰 사진첩에서 선택</p></div>
+                        <img id="appImagePreview" class="hidden max-h-20 mx-auto rounded-lg shadow-sm border">
+                    </div>
+                    <div id="aiAnalysisPanel" class="p-2.5 bg-slate-900 rounded-xl font-mono text-[10px] text-emerald-400 mt-2 hidden leading-relaxed"></div>
+                </div>
+
+                <button type="button" onclick="submitCitizenReport()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white p-3.5 rounded-xl font-bold text-xs cursor-pointer shadow-md transition-all active:scale-95">
+                    신고 접수 및 기사 배정
                 </button>
             </form>
             
-            <!-- 심플 타임라인 -->
-            <div id="appTimelineBox" class="border-t border-white/10 pt-6 hidden space-y-4 pb-8">
-                <p class="text-[11px] font-bold text-gray-400">처리 현황</p>
-                <div class="flex justify-between items-center relative px-2">
-                    <div class="absolute top-2.5 left-6 right-6 h-0.5 bg-gray-800 z-0"></div>
-                    <div id="appTimelineProgress" class="absolute top-2.5 left-6 h-0.5 bg-indigo-500 z-0 transition-all duration-700" style="width: 0%;"></div>
-                    <div class="flex flex-col items-center z-10"><div id="node1" class="w-5 h-5 rounded-full bg-gray-800 text-gray-500 flex items-center justify-center font-bold text-[10px] mb-1.5 transition-colors">1</div><span id="node1Text" class="text-gray-500 text-[10px] font-medium transition-colors">접수</span></div>
-                    <div class="flex flex-col items-center z-10"><div id="node2" class="w-5 h-5 rounded-full bg-gray-800 text-gray-500 flex items-center justify-center font-bold text-[10px] mb-1.5 transition-colors">2</div><span id="node2Text" class="text-gray-500 text-[10px] font-medium transition-colors">과태료</span></div>
-                    <div class="flex flex-col items-center z-10"><div id="node3" class="w-5 h-5 rounded-full bg-gray-800 text-gray-500 flex items-center justify-center font-bold text-[10px] mb-1.5 transition-colors">3</div><span id="node3Text" class="text-gray-500 text-[10px] font-medium transition-colors">수거중</span></div>
+            <div id="appTimelineBox" class="border-t border-slate-100 pt-4 hidden space-y-3 pb-8">
+                <p class="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">📡 실시간 민원 처리 추적</p>
+                <div class="flex justify-between items-center text-[9px] relative pt-1 px-1">
+                    <div class="absolute top-3.5 left-5 right-5 h-0.5 bg-slate-200 z-0"></div>
+                    <div id="appTimelineProgress" class="absolute top-3.5 left-5 h-0.5 bg-indigo-500 z-0 transition-all duration-700" style="width: 0%;"></div>
+                    <div class="flex flex-col items-center z-10 w-1/3"><div id="node1" class="w-5 h-5 rounded-full bg-slate-200 text-white flex items-center justify-center font-bold mb-1">1</div><span id="node1Text" class="text-slate-400 font-medium">민원 접수</span></div>
+                    <div class="flex flex-col items-center z-10 w-1/3"><div id="node2" class="w-5 h-5 rounded-full bg-slate-200 text-white flex items-center justify-center font-bold mb-1">2</div><span id="node2Text" class="text-slate-400 font-medium">과태료 부과</span></div>
+                    <div class="flex flex-col items-center z-10 w-1/3"><div id="node3" class="w-5 h-5 rounded-full bg-slate-200 text-white flex items-center justify-center font-bold mb-1">3</div><span id="node3Text" class="text-slate-400 font-medium">기사 출동중</span></div>
                 </div>
+            </div>
+        </div>
+
+        <!-- 💡 [필수 기능 추가 1]: 시민용 내 신고 내역함 모달 (평소엔 숨겨짐) -->
+        <div id="citizenHistoryModal" class="absolute inset-0 bg-slate-50 z-50 flex flex-col transition-transform duration-300 translate-y-full">
+            <div class="bg-white border-b border-slate-200 p-4 flex justify-between items-center shadow-sm">
+                <h2 class="text-sm font-black text-indigo-900">📂 나의 민원 신고 내역</h2>
+                <button onclick="toggleCitizenHistory()" class="text-[11px] bg-slate-100 px-3 py-1.5 rounded-lg text-slate-600 font-bold active:scale-95">닫기</button>
+            </div>
+            <div id="citizenHistoryList" class="flex-1 overflow-y-auto p-4 space-y-3">
+                <!-- 동적으로 내가 신고한 목록이 쌓이는 곳 -->
             </div>
         </div>
     </div>
 
-    <!-- ─── 🎬 SCREEN 4: 기사용 관제 플랫폼 (미니멀/글래스모피즘) ─── -->
+    <!-- ─── 🎬 SCREEN 4: 🚚 기사용 3단 전용 관제 플랫폼 ─── -->
     <div id="screenDriver" class="w-full max-w-sm mx-auto h-screen flex flex-col hidden overflow-hidden relative">
-        <div class="bg-[#0a0a0a]/80 p-5 flex justify-between items-center flex-shrink-0 z-30 backdrop-blur-xl">
+        <div class="bg-[#1b1e25]/90 border-b border-[#282d37] p-4 flex justify-between items-center flex-shrink-0 z-30 backdrop-blur-md">
             <div>
-                <h2 id="driverHeaderTitle" class="text-lg font-black text-white">운행 지도</h2>
-                <p id="driverDisplayArea" class="text-[10px] text-gray-400 mt-0.5 font-medium"></p>
+                <h2 id="driverHeaderTitle" class="text-sm font-bold text-white">📡 기사 전용 운행 지적도</h2>
+                <p id="driverDisplayArea" class="text-[10px] text-amber-400 font-mono mt-0.5"></p>
             </div>
-            <button onclick="showScreen('role')" class="text-[11px] bg-gray-800 px-3 py-2 rounded-lg text-gray-300 font-bold hover:bg-gray-700 cursor-pointer">로그아웃</button>
+            <button onclick="showScreen('role')" class="text-[10px] bg-[#282d37] px-2.5 py-1.5 rounded-lg text-[#9ca3af] hover:text-white cursor-pointer font-medium">로그아웃</button>
         </div>
 
         <div class="flex-1 w-full relative min-h-0">
-            <!-- 지도 탭 -->
+            <!-- [서브화면 A]: 지도 컴포넌트 -->
             <div id="driverSubMap" class="absolute inset-0 map-bg block z-10">
-                <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 bg-indigo-500 border-[3px] border-white rounded-full z-20 shadow-lg"><div class="absolute -inset-4 border border-indigo-400 rounded-full animate-ping"></div></div>
+                <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 bg-indigo-500 border-2 border-white rounded-full z-20 shadow-lg shadow-indigo-500/50">
+                    <div class="absolute -inset-4 border border-indigo-400/40 rounded-full animate-ping"></div>
+                </div>
+                <div class="absolute top-3 left-3 bg-[#0f1115]/80 border border-[#282d37] px-2.5 py-1.5 rounded-lg text-[9px] font-mono text-[#9ca3af]">🗺️ 내 주변 위반 타겟 매핑</div>
                 <div id="mapMarkersContainer"></div>
             </div>
 
-            <!-- 작업 목록 탭 -->
-            <div id="driverSubList" class="absolute inset-0 bg-[#0a0a0a] p-5 overflow-y-auto hidden z-10 space-y-4">
-                <div class="flex justify-between items-center"><span class="text-sm font-bold text-gray-300">작업 목록</span><span id="listCountBadge" class="text-[11px] font-bold text-indigo-400 bg-indigo-500/10 px-2 py-1 rounded-md">0건</span></div>
-                <div id="driverCardListContainer" class="space-y-3 pb-6"></div>
+            <!-- [서브화면 B]: 작업지시서 목록 리스트 -->
+            <div id="driverSubList" class="absolute inset-0 bg-[#0f1115] p-4 overflow-y-auto hidden z-10 space-y-3">
+                <div class="flex justify-between items-center border-b border-[#1b1e25] pb-2">
+                    <span class="text-xs font-bold text-slate-400">🔥 지자체 가중치 우선순위 목록</span>
+                    <span id="listCountBadge" class="text-[10px] font-mono text-indigo-400">0개 대기중</span>
+                </div>
+                <div id="driverCardListContainer" class="space-y-2.5"></div>
             </div>
 
-            <!-- 실적 탭 -->
-            <div id="driverSubPayout" class="absolute inset-0 bg-[#0a0a0a] p-5 overflow-y-auto hidden z-10 space-y-4">
-                <div class="bg-[#171717] border border-white/5 p-5 rounded-2xl flex items-center space-x-4">
-                    <div class="w-12 h-12 rounded-full bg-indigo-600/20 text-indigo-400 flex items-center justify-center text-xl font-black">🚚</div>
+            <!-- [서브화면 C]: 정산 및 내 프로필 실적 대시보드 -->
+            <div id="driverSubPayout" class="absolute inset-0 bg-[#0f1115] p-5 overflow-y-auto hidden z-10 space-y-5">
+                <div class="bg-[#1b1e25] border border-[#282d37] p-4 rounded-xl flex items-center space-x-4">
+                    <div class="w-10 h-10 rounded-full bg-indigo-600/20 text-indigo-400 flex items-center justify-center text-lg font-black">🚚</div>
                     <div>
-                        <h4 class="text-base font-bold text-white">기사 프로필</h4>
-                        <p class="text-xs text-gray-500 mt-0.5">인증 ID: DRV-2026</p>
+                        <h4 class="text-sm font-bold text-white">홍길동 기사님 <span class="text-[10px] text-[#6b7280] font-normal">| 안성 지사</span></h4>
+                        <p class="text-[10px] text-slate-400 font-mono mt-0.5">인증 ID: CAU-DRV-2026</p>
                     </div>
                 </div>
                 <div class="grid grid-cols-2 gap-3">
-                    <div class="bg-[#171717] border border-white/5 p-5 rounded-2xl">
-                        <span class="text-[11px] font-bold text-gray-500 block mb-1">오늘 수거</span>
-                        <span id="payoutCount" class="text-2xl font-black text-white">0건</span>
+                    <div class="bg-[#1b1e25] border border-[#282d37] p-4 rounded-xl">
+                        <span class="text-[10px] font-medium text-[#6b7280] block">오늘 수거 건수</span>
+                        <span id="payoutCount" class="text-xl font-black text-white font-mono">0건</span>
                     </div>
-                    <div class="bg-[#171717] border border-white/5 p-5 rounded-2xl">
-                        <span class="text-[11px] font-bold text-gray-500 block mb-1">오늘 수익</span>
-                        <span id="payoutMoney" class="text-2xl font-black text-indigo-400">0원</span>
+                    <div class="bg-[#1b1e25] border border-[#282d37] p-4 rounded-xl">
+                        <span class="text-[10px] font-medium text-[#6b7280] block">금일 수수료 정산액</span>
+                        <span id="payoutMoney" class="text-xl font-black text-emerald-400 font-mono">0원</span>
                     </div>
                 </div>
-                <div class="bg-[#171717] border border-white/5 p-5 rounded-2xl space-y-3">
-                    <div class="flex justify-between items-center text-xs">
-                        <span class="font-bold text-gray-400">일일 목표 달성률</span>
-                        <span id="payoutPercent" class="font-black text-indigo-400">0%</span>
+                <div class="bg-[#1b1e25] border border-[#282d37] p-4 rounded-xl space-y-2">
+                    <div class="flex justify-between items-center text-[11px]">
+                        <span class="font-medium text-slate-400">일일 수거 목표 달성률</span>
+                        <span id="payoutPercent" class="font-bold text-indigo-400 font-mono">0%</span>
                     </div>
-                    <div class="w-full h-2.5 bg-gray-800 rounded-full overflow-hidden">
+                    <div class="w-full h-2 bg-[#0f1115] rounded-full overflow-hidden">
                         <div id="payoutProgressBar" class="h-full bg-indigo-500 transition-all duration-500" style="width: 0%;"></div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- 3단 바텀 내비게이션 -->
-        <div class="bg-[#0a0a0a]/90 border-t border-white/10 h-16 grid grid-cols-3 flex-shrink-0 z-30 backdrop-blur-xl">
-            <button onclick="switchDriverSubTab('map')" id="navTabMap" class="flex flex-col items-center justify-center text-indigo-400 font-bold transition-all cursor-pointer"><span class="text-lg mb-0.5">🗺️</span><span class="text-[10px]">지도</span></button>
-            <button onclick="switchDriverSubTab('list')" id="navTabList" class="flex flex-col items-center justify-center text-gray-500 font-medium transition-all cursor-pointer"><span class="text-lg mb-0.5">📋</span><span class="text-[10px]">목록</span></button>
-            <button onclick="switchDriverSubTab('payout')" id="navTabPayout" class="flex flex-col items-center justify-center text-gray-500 font-medium transition-all cursor-pointer"><span class="text-lg mb-0.5">📈</span><span class="text-[10px]">실적</span></button>
+        <div class="bg-[#1b1e25] border-t border-[#282d37] h-16 grid grid-cols-3 flex-shrink-0 z-30 text-center">
+            <button onclick="switchDriverSubTab('map')" id="navTabMap" class="flex flex-col items-center justify-center text-indigo-400 font-bold transition-all cursor-pointer"><span class="text-base mb-0.5">🗺️</span><span class="text-[10px]">운행 지도</span></button>
+            <button onclick="switchDriverSubTab('list')" id="navTabList" class="flex flex-col items-center justify-center text-[#6b7280] font-medium transition-all cursor-pointer"><span class="text-base mb-0.5">📋</span><span class="text-[10px]">작업 목록</span></button>
+            <button onclick="switchDriverSubTab('payout')" id="navTabPayout" class="flex flex-col items-center justify-center text-[#6b7280] font-medium transition-all cursor-pointer"><span class="text-base mb-0.5">📈</span><span class="text-[10px]">실적/정산</span></button>
         </div>
     </div>
 
-    <!-- ─── 🧠 통합 자바스크립트 ─── -->
+
+    <!-- ─── 🧠 로직 제어 자바스크립트 엔진 ─── -->
     <script>
-        const appState = { userRole: null, detectedAddress: "안성시 대덕면", lat: 37.0118, lng: 127.2321 };
+        const appState = { userRole: null, detectedAddress: "경기도 안성시 대덕면 내리 일대", lat: 37.0118, lng: 127.2321 };
         let driverPerformance = { totalCleared: 0, totalMoney: 0 };
+
         const APP_WEIGHTS = {"일반 보행로(인도)": 2, "점자블록 위": 5, "횡단보도": 5, "버스정류장 앞": 4, "소화전 앞": 4};
         const APP_BONUSES = {"해당 없음 (단순 주차)": 0, "통행을 완전히 막음 (길막)": 4, "상가/건물 출입구를 막음": 3, "차도나 자전거도로 침범": 2};
+
         const DEFAULT_SEEDS = [
-            {scooter_id: "GCOO-3091", brand: "지쿠", location_type: "점자블록 위", danger_score: 9, offsetX: -60, offsetY: -40},
-            {scooter_id: "SWING-8821", brand: "스윙", location_type: "횡단보도", danger_score: 7, offsetX: 50, offsetY: -70},
-            {scooter_id: "BEAM-0412", brand: "빔", location_type: "일반 보행로", danger_score: 2, offsetX: -40, offsetY: 60}
+            {scooter_id: "GCOO-3091", brand: "지쿠(GCOO)", location_type: "점자블록 위", danger_score: 9, offsetX: -60, offsetY: -40, time: "오후 1:20"},
+            {scooter_id: "SWING-8821", brand: "스윙(SWING)", location_type: "횡단보도", danger_score: 7, offsetX: 50, offsetY: -70, time: "오후 3:45"},
+            {scooter_id: "BEAM-0412", brand: "빔(BEAM)", location_type: "일반 보행로(인도)", danger_score: 2, offsetX: -40, offsetY: 60, time: "오후 4:10"}
         ];
 
         function showScreen(screenId) {
-            ['screenRole','screenRegion','screenCitizen','screenDriver'].forEach(id => document.getElementById(id).classList.add('hidden'));
-            document.getElementById(screenId === 'role' ? 'screenRole' : screenId === 'region' ? 'screenRegion' : screenId === 'citizen' ? 'screenCitizen' : 'screenDriver').classList.remove('hidden');
-            
-            if (screenId === 'region') resetNextButton();
-            if (screenId === 'citizen') { document.getElementById('citizenDisplayArea').innerText = appState.detectedAddress; switchAppMode('qr'); }
-            if (screenId === 'driver') { document.getElementById('driverDisplayArea').innerText = appState.detectedAddress; switchDriverSubTab('map'); }
+            document.getElementById('screenRole').className = "hidden";
+            document.getElementById('screenRegion').className = "hidden";
+            document.getElementById('screenCitizen').className = "hidden";
+            document.getElementById('screenDriver').className = "hidden";
+
+            if (screenId === 'role') {
+                document.getElementById('screenRole').className = "w-full max-w-sm mx-auto flex-1 flex flex-col justify-between p-6 pt-16 pb-8";
+                document.body.className = "bg-[#0f1115] min-h-screen text-[#f3f4f6]";
+            } else if (screenId === 'region') {
+                document.getElementById('screenRegion').className = "w-full max-w-sm mx-auto flex-1 flex flex-col justify-between p-6 pt-16 pb-8";
+            } else if (screenId === 'citizen') {
+                document.body.className = "bg-slate-50 min-h-screen text-[#334155]";
+                document.getElementById('screenCitizen').className = "w-full max-w-sm mx-auto min-h-screen flex flex-col bg-white relative overflow-hidden";
+                document.getElementById('citizenDisplayArea').innerText = `📍 설정 구역: ${appState.detectedAddress.split(" (")[0]}`;
+                switchAppMode('qr');
+            } else if (screenId === 'driver') {
+                document.body.className = "bg-[#0f1115] min-h-screen text-[#f3f4f6]";
+                document.getElementById('screenDriver').className = "w-full max-w-sm mx-auto h-screen flex flex-col overflow-hidden relative";
+                document.getElementById('driverDisplayArea').innerText = `📍 관제구역: ${appState.detectedAddress.split(" (")[0]}`;
+                switchDriverSubTab('map'); 
+            }
         }
 
-        function selectRole(role) { appState.userRole = role; document.getElementById('regionTitle').innerText = role === 'citizen' ? "신고 지역 확인" : "관할 구역 확인"; showScreen('region'); }
+        function selectRole(role) { appState.userRole = role; document.getElementById('regionTitle').innerHTML = role === 'citizen' ? "신고 지역 설정" : "관할 구역 설정"; showScreen('region'); }
+
         function requestGPSLocation() {
-            const p = document.getElementById('geoFeedbackPanel'); p.className = "p-4 bg-[#171717] rounded-xl text-center text-xs text-indigo-400 font-bold block border border-indigo-500/30"; p.innerText = "GPS 탐색 중...";
-            setTimeout(() => { appState.lat = 37.0118; appState.lng = 127.2321; appState.detectedAddress = "안성시 대덕면 내리"; p.innerText = "📍 위치 확인 완료: " + appState.detectedAddress; activateNextButton(); }, 500);
+            const panel = document.getElementById('geoFeedbackPanel');
+            panel.className = "p-4 bg-[#1b1e25] border border-indigo-500/20 text-indigo-400 rounded-xl text-center text-xs font-mono block";
+            panel.innerHTML = "📡 단말기 위성 GPS 탐색 중...";
+            setTimeout(() => {
+                appState.lat = 37.0118; appState.lng = 127.2321;
+                appState.detectedAddress = "경기도 안성시 대덕면 내리 (중앙대학교 안성캠퍼스)";
+                panel.className = "p-4 bg-indigo-600/5 border border-indigo-500/20 text-slate-200 rounded-xl text-left text-xs space-y-1 block";
+                panel.innerHTML = `<p class="text-indigo-400 font-bold text-[9px] uppercase tracking-wider">➔ GPS 매칭 성공</p><p class="font-medium text-white text-xs">${appState.detectedAddress}</p>`;
+                document.getElementById('btnRegionNext').className = "w-full bg-indigo-600 text-white py-3.5 rounded-xl text-xs font-bold shadow-lg shadow-indigo-600/10 cursor-pointer block text-center";
+            }, 600);
         }
-        function onSearchInput() { if(!document.getElementById('addressSearchInput').value.trim()) resetNextButton(); }
+
         function searchAddressManual() {
-            const q = document.getElementById('addressSearchInput').value.trim(); if(!q) return;
-            const p = document.getElementById('geoFeedbackPanel'); p.className = "p-4 bg-[#171717] rounded-xl text-center text-xs text-indigo-400 font-bold block border border-indigo-500/30"; p.innerText = "검색 중...";
-            setTimeout(() => { appState.lat = 37.5665; appState.lng = 126.9780; appState.detectedAddress = q + " 일대"; p.innerText = "📍 주소 매칭: " + appState.detectedAddress; activateNextButton(); }, 500);
+            const query = document.getElementById('addressSearchInput').value.trim(); if(!query) return;
+            const panel = document.getElementById('geoFeedbackPanel');
+            panel.className = "p-4 bg-[#1b1e25] border border-[#282d37] text-[#6b7280] rounded-xl text-center text-xs block";
+            panel.innerHTML = "주소 검색 필터 색인 중...";
+            setTimeout(() => {
+                appState.lat = 37.5665; appState.lng = 126.9780;
+                appState.detectedAddress = `대한민국 ➔ [${query}] 일대`;
+                panel.className = "p-4 bg-indigo-600/5 border border-indigo-500/20 text-slate-200 rounded-xl text-left text-xs space-y-1 block";
+                panel.innerHTML = `<p class="text-indigo-400 font-bold text-[9px] uppercase tracking-wider">➔ 통합 검색 성공</p><p class="font-medium text-white text-xs">${appState.detectedAddress}</p>`;
+                document.getElementById('btnRegionNext').className = "w-full bg-indigo-600 text-white py-3.5 rounded-xl text-xs font-bold shadow-lg shadow-indigo-600/10 cursor-pointer block text-center";
+            }, 500);
         }
-        function activateNextButton() { const b = document.getElementById('btnRegionNext'); b.className = "w-full bg-indigo-600 text-white py-4 rounded-xl text-sm font-bold cursor-pointer block"; b.classList.remove('pointer-events-none'); }
-        function resetNextButton() { const b = document.getElementById('btnRegionNext'); b.className = "w-full bg-gray-800 text-gray-500 py-4 rounded-xl text-sm font-bold pointer-events-none block"; b.classList.add('pointer-events-none'); }
+
+        function resetNextButton() {
+            document.getElementById('btnRegionNext').className = "w-full bg-[#1b1e25] border border-[#282d37] text-[#4b5563] py-3.5 rounded-xl text-sm font-semibold pointer-events-none text-center block";
+        }
         function submitRegion() { showScreen(appState.userRole); }
 
         function switchAppMode(mode) {
-            const isQr = mode === 'qr';
-            document.getElementById('appQrContainer').className = isQr ? "block space-y-2" : "hidden";
-            document.getElementById('appManualContainer').className = isQr ? "hidden" : "block";
-            document.getElementById('btnAppQr').className = `flex-1 py-2 text-xs rounded-lg cursor-pointer ${isQr ? 'segment-active' : 'segment-inactive'}`;
-            document.getElementById('btnAppManual').className = `flex-1 py-2 text-xs rounded-lg cursor-pointer ${!isQr ? 'segment-active' : 'segment-inactive'}`;
-        }
-        function toggleFlash(btn) { btn.innerText = btn.innerText.includes("ON") ? "⚡ 플래시" : "⚡ 플래시 ON"; btn.classList.toggle("bg-yellow-400"); btn.classList.toggle("text-gray-900"); btn.classList.toggle("bg-gray-800"); btn.classList.toggle("text-yellow-400"); }
-        function resetImage() { document.getElementById('appImageInput').value = ""; document.getElementById('appImagePreviewContainer').classList.add('hidden'); document.getElementById('appUploadPlaceholder').classList.remove('hidden'); document.getElementById('aiAnalysisPanel').classList.add('hidden'); }
-        function onAppImageUpload(e) {
-            if (!e.target.files[0]) return;
-            const r = new FileReader();
-            r.onload = function() { document.getElementById('appImagePreview').src = r.result; document.getElementById('appImagePreviewContainer').classList.remove('hidden'); document.getElementById('appUploadPlaceholder').classList.add('hidden'); const ai = document.getElementById('aiAnalysisPanel'); ai.classList.remove('hidden'); ai.innerHTML = "AI 분석중..."; setTimeout(() => { ai.innerHTML = "✅ 번호판 및 상태 식별 완료"; }, 600); }
-            r.readAsDataURL(e.target.files[0]);
-        }
-        let isMyReportsOpen = false;
-        function toggleMyReports() {
-            isMyReportsOpen = !isMyReportsOpen; document.getElementById('myReportsModal').classList.toggle('hidden', !isMyReportsOpen);
-            if(isMyReportsOpen) {
-                let m = JSON.parse(localStorage.getItem("MY_REPORTS")) || [];
-                document.getElementById('myReportsList').innerHTML = m.length === 0 ? '<p class="text-xs text-gray-500 text-center py-10">내역이 없습니다.</p>' : m.map(r => `<div class="bg-[#171717] border border-white/5 rounded-xl p-4 mb-2"><div class="flex justify-between mb-2"><span class="text-sm font-bold text-white">${r.id}</span><span class="text-[10px] bg-indigo-500/20 text-indigo-400 px-2 py-1 rounded font-bold">배정완료</span></div><p class="text-[10px] text-gray-500">${r.date}</p></div>`).join('');
+            if (mode === 'qr') {
+                document.getElementById('appQrContainer').className = "block space-y-2";
+                document.getElementById('appManualContainer').className = "hidden";
+                document.getElementById('btnAppQr').className = "p-2.5 rounded-xl font-bold border-2 border-indigo-600 bg-indigo-50 text-indigo-600 text-xs cursor-pointer";
+                document.getElementById('btnAppManual').className = "p-2.5 rounded-xl font-bold border-2 border-slate-200 text-slate-600 text-xs cursor-pointer";
+                document.getElementById('subTitleText').innerText = "📷 기기의 QR코드를 카메라 프레임에 비춰주세요.";
+            } else {
+                document.getElementById('appQrContainer').className = "hidden";
+                document.getElementById('appManualContainer').className = "block";
+                document.getElementById('btnAppManual').className = "p-2.5 rounded-xl font-bold border-2 border-indigo-600 bg-indigo-50 text-indigo-600 text-xs cursor-pointer";
+                document.getElementById('btnAppQr').className = "p-2.5 rounded-xl font-bold border-2 border-slate-200 text-slate-600 text-xs cursor-pointer";
+                document.getElementById('subTitleText').innerText = "⌨️ 기기 고유 ID 문자를 직접 입력해 주세요.";
             }
         }
-        function submitCitizenReport() {
-            let sId = document.getElementById('appScooterId').value.toUpperCase().trim() || "GCOO-" + Math.floor(Math.random() * 8000 + 1000);
-            const lType = document.getElementById('appLocationType').value, oType = document.getElementById('appObstructionType').value;
-            const score = (APP_WEIGHTS[lType] || 2) + (APP_BONUSES[oType] || 0);
-            const brand = sId.includes("XING") ? "씽씽" : sId.includes("BEAM") ? "빔" : sId.includes("SWING") ? "스윙" : "지쿠";
-            
-            let t = JSON.parse(localStorage.getItem("KICK_TASKS")) || [];
-            t.push({ scooter_id: sId, brand: brand, location_type: lType, danger_score: score, offsetX: Math.floor(Math.random() * 140) - 70, offsetY: Math.floor(Math.random() * 140) - 70 });
-            localStorage.setItem("KICK_TASKS", JSON.stringify(t));
-            
-            let m = JSON.parse(localStorage.getItem("MY_REPORTS")) || [];
-            m.unshift({ id: sId, date: new Date().toLocaleString() }); localStorage.setItem("MY_REPORTS", JSON.stringify(m));
 
-            document.getElementById('appTimelineBox').classList.remove('hidden');
-            const nodes = [1,2,3].map(i => document.getElementById(`node${i}`)); const texts = [1,2,3].map(i => document.getElementById(`node${i}Text`));
-            nodes.forEach(n => n.className = "w-5 h-5 rounded-full bg-gray-800 text-gray-500 flex items-center justify-center font-bold text-[10px] mb-1.5 transition-colors");
-            texts.forEach(t => t.className = "text-gray-500 text-[10px] font-medium transition-colors"); document.getElementById('appTimelineProgress').style.width = "0%";
-            setTimeout(() => { nodes[0].className = "w-5 h-5 rounded-full bg-indigo-500 text-white flex items-center justify-center font-bold text-[10px] mb-1.5"; texts[0].className = "text-indigo-400 text-[10px] font-bold"; }, 100);
-            setTimeout(() => { document.getElementById('appTimelineProgress').style.width = "50%"; nodes[1].className = "w-5 h-5 rounded-full bg-indigo-500 text-white flex items-center justify-center font-bold text-[10px] mb-1.5"; texts[1].className = "text-indigo-400 text-[10px] font-bold"; alert(`[민원 접수 완료]\n위험도 ${score}점 판정. 기사망으로 연동되었습니다.`); }, 1000);
-            setTimeout(() => { document.getElementById('appTimelineProgress').style.width = "100%"; nodes[2].className = "w-5 h-5 rounded-full bg-indigo-500 text-white flex items-center justify-center font-bold text-[10px] mb-1.5"; texts[2].className = "text-indigo-400 text-[10px] font-bold"; }, 2000);
+        function onAppImageUpload(event) {
+            const file = event.target.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function() {
+                document.getElementById('appImagePreview').src = reader.result;
+                document.getElementById('appImagePreview').classList.remove('hidden');
+                document.getElementById('appUploadPlaceholder').classList.add('hidden');
+                document.getElementById('aiAnalysisPanel').classList.remove('hidden');
+                document.getElementById('aiAnalysisPanel').innerHTML = "[SYSTEM LOG] AI 이미지 매트릭스 대조 연산중...";
+                setTimeout(() => { document.getElementById('aiAnalysisPanel').innerHTML = "[SYSTEM SUCCESS]\n➔ 번호판 식별 성공 (정확도 98.7%)\n➔ 불법 적치 장해 요소 패턴 일치 통과."; }, 800);
+            }
+            reader.readAsDataURL(file);
         }
 
-        function switchDriverSubTab(mode) {
-            ['Map','List','Payout'].forEach(t => { document.getElementById(`driverSub${t}`).classList.replace('block', 'hidden'); document.getElementById(`navTab${t}`).className = "flex flex-col items-center justify-center text-gray-500 font-medium cursor-pointer"; });
-            const cap = mode.charAt(0).toUpperCase() + mode.slice(1);
-            document.getElementById(`driverSub${cap}`).classList.replace('hidden', 'block');
-            document.getElementById(`navTab${cap}`).className = "flex flex-col items-center justify-center text-indigo-400 font-bold cursor-pointer";
-            const titles = { 'map': '운행 지도', 'list': '작업 목록', 'payout': '실적 현황' };
-            document.getElementById('driverHeaderTitle').innerText = titles[mode];
-            if(mode === 'payout') updatePayoutStatsView();
+        function submitCitizenReport() {
+            let scooterId = document.getElementById('appScooterId').value.toUpperCase().trim();
+            if(!scooterId) scooterId = "GCOO-" + Math.floor(Math.random() * 8000 + 1000);
+
+            const locationType = document.getElementById('appLocationType').value;
+            const obstructionType = document.getElementById('appObstructionType').value;
+
+            const totalDangerScore = (APP_WEIGHTS[locationType] || 2) + (APP_BONUSES[obstructionType] || 0);
+
+            let brand = "지쿠(GCOO)";
+            if (scooterId.includes("XING")) brand = "씽씽";
+            else if (scooterId.includes("BEAM")) brand = "빔(BEAM)";
+            else if (scooterId.includes("SWNG") || scooterId.includes("SWING")) brand = "스윙(SWING)";
+
+            const timestamp = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+
+            const newTask = {
+                scooter_id: scooterId, brand: brand, location_type: locationType, danger_score: totalDangerScore, time: timestamp,
+                offsetX: Math.floor(Math.random() * 140) - 70, offsetY: Math.floor(Math.random() * 140) - 70
+            };
+
+            // 기사 전용 DB 푸시
+            let currentTasks = JSON.parse(localStorage.getItem("KICK_TASKS")) || [];
+            currentTasks.push(newTask);
+            localStorage.setItem("KICK_TASKS", JSON.stringify(currentTasks));
+
+            // 시민 전용 내역 DB 푸시 (기능 1번)
+            let myReports = JSON.parse(localStorage.getItem("MY_REPORTS")) || [];
+            myReports.unshift({...newTask, status: "접수 및 기사 배정 완료"});
+            localStorage.setItem("MY_REPORTS", JSON.stringify(myReports));
+
+            // 타임라인 연출
+            document.getElementById('appTimelineBox').classList.remove('hidden');
+            const n1 = document.getElementById('node1'); const n2 = document.getElementById('node2'); const n3 = document.getElementById('node3');
+            const t1 = document.getElementById('node1Text'); const t2 = document.getElementById('node2Text'); const t3 = document.getElementById('node3Text');
+            const bar = document.getElementById('appTimelineProgress');
+
+            [n1,n2,n3].forEach(n => n.className = "w-5 h-5 rounded-full bg-slate-200 text-white flex items-center justify-center font-bold mb-1 text-[9px]");
+            [t1,t2,t3].forEach(t => t.className = "text-slate-400 font-medium");
+            bar.style.width = "0%";
+
+            setTimeout(() => { n1.className = "w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center font-bold mb-1 text-[9px]"; t1.className = "text-emerald-600 font-bold"; }, 100);
+            setTimeout(() => { 
+                bar.style.width = "50%"; n2.className = "w-5 h-5 rounded-full bg-indigo-500 text-white flex items-center justify-center font-bold mb-1 text-[9px]"; t2.className = "text-indigo-600 font-bold";
+                alert(`[민원 접수 완료]\n\n위험도 등급: {${totalDangerScore}점}\n\n신고 내역이 안전하게 접수되었습니다. 상단 [내역함]에서 처리 현황을 확인하실 수 있습니다.`);
+            }, 1000);
+            setTimeout(() => { bar.style.width = "100%"; n3.className = "w-5 h-5 rounded-full bg-amber-500 text-white flex items-center justify-center font-bold mb-1 text-[9px]"; t3.className = "text-amber-500 font-bold"; }, 2400);
+        }
+
+        // 💡 [기능 추가 1]: 시민용 내 신고 내역함 모달 제어 엔진
+        function toggleCitizenHistory() {
+            const modal = document.getElementById('citizenHistoryModal');
+            const listContainer = document.getElementById('citizenHistoryList');
+            
+            if (modal.classList.contains('translate-y-full')) {
+                // 모달 열기
+                modal.classList.remove('translate-y-full');
+                listContainer.innerHTML = '';
+                
+                let myReports = JSON.parse(localStorage.getItem("MY_REPORTS")) || [];
+                
+                // 앱 처음 켰을 때 허전하지 않도록 가상 데이터 1개 삽입
+                if (myReports.length === 0) {
+                    myReports.push({ scooter_id: "GCOO-TEST", brand: "지쿠", location_type: "점자블록 위", time: "오전 10:20", danger_score: 5, status: "수거 완료" });
+                }
+
+                myReports.forEach(report => {
+                    const isDone = report.status.includes('완료');
+                    const statusColor = isDone ? "text-emerald-600 bg-emerald-50" : "text-amber-600 bg-amber-50";
+                    listContainer.innerHTML += `
+                        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-xs font-black text-indigo-900 font-mono">${report.scooter_id}</span>
+                                <span class="text-[9px] px-2 py-0.5 rounded font-bold ${statusColor}">${report.status}</span>
+                            </div>
+                            <div class="text-[10px] text-slate-500 flex justify-between">
+                                <span>📍 ${report.location_type}</span>
+                                <span>${report.time}</span>
+                            </div>
+                        </div>
+                    `;
+                });
+            } else {
+                // 모달 닫기
+                modal.classList.add('translate-y-full');
+            }
+        }
+
+
+        // ─── 🚚 기사용 서브 탭 & 리스트/지도 엔진 ───
+        function switchDriverSubTab(tabMode) {
+            const subMap = document.getElementById('driverSubMap'); const subList = document.getElementById('driverSubList'); const subPayout = document.getElementById('driverSubPayout');
+            const tabMapBtn = document.getElementById('navTabMap'); const tabListBtn = document.getElementById('navTabList'); const tabPayoutBtn = document.getElementById('navTabPayout');
+            const headerTitle = document.getElementById('driverHeaderTitle');
+
+            subMap.className = "absolute inset-0 map-bg hidden z-10"; subList.className = "absolute inset-0 bg-[#0f1115] p-4 overflow-y-auto hidden z-10 space-y-3"; subPayout.className = "absolute inset-0 bg-[#0f1115] p-5 overflow-y-auto hidden z-10 space-y-5";
+            [tabMapBtn, tabListBtn, tabPayoutBtn].forEach(btn => btn.className = "flex flex-col items-center justify-center text-[#6b7280] font-medium transition-all");
+
+            if (tabMode === 'map') {
+                subMap.className = "absolute inset-0 map-bg block z-10"; tabMapBtn.className = "flex flex-col items-center justify-center text-indigo-400 font-bold transition-all"; headerTitle.innerText = "📡 기사 전용 운행 지적도";
+            } else if (tabMode === 'list') {
+                subList.className = "absolute inset-0 bg-[#0f1115] p-4 overflow-y-auto block z-10 space-y-3"; tabListBtn.className = "flex flex-col items-center justify-center text-indigo-400 font-bold transition-all"; headerTitle.innerText = "📋 실시간 우선 작업 지시서";
+            } else if (tabMode === 'payout') {
+                subPayout.className = "absolute inset-0 bg-[#0f1115] p-5 overflow-y-auto block z-10 space-y-5"; tabPayoutBtn.className = "flex flex-col items-center justify-center text-indigo-400 font-bold transition-all"; headerTitle.innerText = "📈 종합 정산 및 실적 동향"; updatePayoutStatsView();
+            }
             renderDriverCoreEngine();
         }
 
         function renderDriverCoreEngine() {
-            const mc = document.getElementById('mapMarkersContainer'), cl = document.getElementById('driverCardListContainer');
-            mc.innerHTML = ''; cl.innerHTML = '';
-            let t = JSON.parse(localStorage.getItem("KICK_TASKS")) || [];
-            if (t.length === 0) { t = [...DEFAULT_SEEDS]; localStorage.setItem("KICK_TASKS", JSON.stringify(t)); }
-            t.sort((a,b) => b.danger_score - a.danger_score);
-            document.getElementById('listCountBadge').innerText = `${t.length}건`;
+            const markersContainer = document.getElementById('mapMarkersContainer');
+            const cardListContainer = document.getElementById('driverCardListContainer');
+            markersContainer.innerHTML = ''; cardListContainer.innerHTML = '';
 
-            t.forEach((task, i) => {
-                let col = task.danger_score < 4 ? "#eab308" : task.danger_score < 7 ? "#f97316" : "#ef4444";
-                const m = document.createElement('div'); m.className = "absolute pulse-marker w-3 h-3 rounded-full cursor-pointer z-20 transition-all"; m.style.backgroundColor = col; m.style.left = `calc(50% + ${task.offsetX}px)`; m.style.top = `calc(50% + ${task.offsetY}px)`; mc.appendChild(m);
-                const c = document.createElement('div'); c.className = "bg-[#171717] border border-white/5 rounded-2xl p-4 flex flex-col";
-                c.innerHTML = `<div class="flex justify-between items-start mb-4"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full" style="background-color:${col}"></span><span class="text-sm font-bold text-white">${task.scooter_id}</span></div><span class="text-[10px] px-2 py-1 rounded-md font-bold" style="background-color:${col}20; color:${col}">${task.danger_score}점</span></div><div class="grid grid-cols-2 gap-2"><a href="https://map.kakao.com/link/to/${task.scooter_id},${(appState.lat+(task.offsetX*0.0001)).toFixed(6)},${(appState.lng+(task.offsetY*0.0001)).toFixed(6)}" target="_blank" class="bg-gray-800 text-gray-300 py-2.5 rounded-xl text-[11px] font-bold text-center">🗺️ 길찾기</a><button onclick="executeDriverClear(${i}, false)" class="bg-indigo-600 text-white py-2.5 rounded-xl text-[11px] font-bold cursor-pointer">수거완료</button></div><button onclick="executeDriverClear(${i}, true)" class="w-full mt-2 bg-transparent border border-gray-800 text-gray-500 hover:bg-gray-800 py-2 rounded-xl text-[10px] font-bold cursor-pointer transition-colors">❌ 기기없음 (허위신고)</button>`;
-                cl.appendChild(c);
+            let storedTasks = JSON.parse(localStorage.getItem("KICK_TASKS")) || [];
+            if (storedTasks.length === 0) { storedTasks = [...DEFAULT_SEEDS]; localStorage.setItem("KICK_TASKS", JSON.stringify(storedTasks)); }
+
+            storedTasks.sort((a,b) => b.danger_score - a.danger_score);
+            document.getElementById('listCountBadge').innerText = `${storedTasks.length}개 미션 대기`;
+
+            storedTasks.forEach((task, index) => {
+                let markerColor = "#ef4444"; if (task.danger_score < 4) markerColor = "#eab308"; else if (task.danger_score < 7) markerColor = "#f97316";
+
+                const markerEl = document.createElement('div');
+                markerEl.className = "absolute pulse-marker w-3 h-3 rounded-full cursor-pointer z-20 transition-all duration-300";
+                markerEl.style.backgroundColor = markerColor; markerEl.style.left = `calc(50% + ${task.offsetX}px)`; markerEl.style.top = `calc(50% + ${task.offsetY}px)`;
+                markersContainer.appendChild(markerEl);
+
+                const targetLat = (appState.lat + (task.offsetX * 0.0001)).toFixed(6); const targetLng = (appState.lng + (task.offsetY * 0.0001)).toFixed(6);
+                const kakaoNaviLink = `https://map.kakao.com/link/to/${task.scooter_id},${targetLat},${targetLng}`;
+
+                const cardEl = document.createElement('div');
+                cardEl.className = "bg-[#1b1e25] border border-[#282d37] rounded-xl p-4 flex flex-col transition-all hover:border-[#3b4252]";
+                cardEl.innerHTML = `
+                    <div class="flex justify-between items-start w-full">
+                        <div class="space-y-1 text-left">
+                            <div class="flex items-center space-x-2">
+                                <span class="w-2 h-2 rounded-full" style="background-color: ${markerColor}"></span>
+                                <span class="text-xs font-bold text-white font-mono">${task.scooter_id}</span>
+                            </div>
+                            <p class="text-[11px] text-[#9ca3af]">⚠️ 장소: ${task.location_type}</p>
+                        </div>
+                        <span class="text-[9px] px-2 py-0.5 rounded font-black font-mono" style="background-color: ${markerColor}15; color: ${markerColor}">위험도 ${task.danger_score}점</span>
+                    </div>
+                    <!-- 💡 [기능 추가 2]: 3분할 액션 (길찾기 / 기기 없음 / 수거 완료) -->
+                    <div class="grid grid-cols-3 gap-2 mt-3 w-full">
+                        <a href="${kakaoNaviLink}" target="_blank" class="text-[10px] bg-[#282d37] hover:bg-slate-700 text-indigo-400 py-2 rounded-lg font-bold text-center flex items-center justify-center gap-1 cursor-pointer transition-colors">🗺️ 길안내</a>
+                        <button onclick="executeDriverMissing(${index})" class="text-[10px] bg-[#282d37] hover:bg-slate-700 text-slate-300 py-2 rounded-lg font-bold transition-colors cursor-pointer">🚫 기기 없음</button>
+                        <button onclick="executeDriverClear(${index})" class="text-[10px] bg-indigo-600 hover:bg-indigo-500 text-white py-2 rounded-lg font-bold transition-colors cursor-pointer">✅ 수거 완료</button>
+                    </div>
+                `;
+                cardListContainer.appendChild(cardEl);
             });
         }
 
-        function executeDriverClear(idx, isFake) {
-            let t = JSON.parse(localStorage.getItem("KICK_TASKS")) || [];
-            if (!isFake) { const r = 3000 + (t[idx].danger_score * 500); driverPerformance.totalCleared++; driverPerformance.totalMoney += r; alert(`[수거 완료 처리]\n+${r.toLocaleString()}원 정산금액이 추가되었습니다.`); } 
-            else alert("[기기 없음]\n현장에 기기가 없거나 허위 신고로 처리되어 목록에서 즉시 삭제되었습니다.");
-            t.splice(idx, 1); localStorage.setItem("KICK_TASKS", JSON.stringify(t)); renderDriverCoreEngine();
+        // 💡 [기능 추가 2]: 기기 없음 (허위/이동 방어 로직)
+        function executeDriverMissing(targetIndex) {
+            let storedTasks = JSON.parse(localStorage.getItem("KICK_TASKS")) || [];
+            const targetedItem = storedTasks[targetIndex];
+            storedTasks.splice(targetIndex, 1);
+            localStorage.setItem("KICK_TASKS", JSON.stringify(storedTasks));
+            
+            alert(`[허위 신고 / 기기 이동 처리]\n\n대상: ${targetedItem.scooter_id}\n\n현장에 기기가 없거나 이미 이동된 것으로 확인되었습니다. 관제망에서 즉시 삭제되며, 기사님의 출동 패널티가 면제됩니다.`);
+            renderDriverCoreEngine();
+        }
+
+        function executeDriverClear(targetIndex) {
+            let storedTasks = JSON.parse(localStorage.getItem("KICK_TASKS")) || [];
+            const targetedItem = storedTasks[targetIndex];
+            const rewardUnit = 3000 + (targetedItem.danger_score * 500);
+            
+            driverPerformance.totalCleared += 1;
+            driverPerformance.totalMoney += rewardUnit;
+
+            storedTasks.splice(targetIndex, 1);
+            localStorage.setItem("KICK_TASKS", JSON.stringify(storedTasks));
+
+            alert(`[수거 완료 처리]\n\n알고리즘 위험도 단가 보상이 가산 정산되었습니다.\n💸 정산금액: +${rewardUnit.toLocaleString()}원 적립 완료!`);
+            renderDriverCoreEngine();
         }
 
         function updatePayoutStatsView() {
-            document.getElementById('payoutCount').innerText = `${driverPerformance.totalCleared}건`; document.getElementById('payoutMoney').innerText = `${driverPerformance.totalMoney.toLocaleString()}원`;
-            const p = Math.min(Math.round((driverPerformance.totalCleared / 10) * 100), 100); document.getElementById('payoutPercent').innerText = `${p}%`; document.getElementById('payoutProgressBar').style.width = `${p}%`;
+            document.getElementById('payoutCount').innerText = `${driverPerformance.totalCleared}건`;
+            document.getElementById('payoutMoney').innerText = `${driverPerformance.totalMoney.toLocaleString()}원`;
+            const currentPercent = Math.min(Math.round((driverPerformance.totalCleared / 10) * 100), 100);
+            document.getElementById('payoutPercent').innerText = `${currentPercent}%`;
+            document.getElementById('payoutProgressBar').style.width = `${currentPercent}%`;
         }
     </script>
 </body>
